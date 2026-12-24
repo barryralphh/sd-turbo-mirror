@@ -1,0 +1,20 @@
+name: mirror
+on: [workflow_dispatch, push]
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -q huggingface_hub
+      - run: |
+          python -c "from huggingface_hub import snapshot_download as d; d('v6t2b9/local-image-generator-models', allow_patterns=['sd-turbo/*'], local_dir='m')"
+          mkdir out
+          cd m/sd-turbo
+          find . -type f -not -path './.cache/*' | while read f; do n=$(echo "${f#./}" | sed 's#/#__#g'); split -b 1900M "$f" "../../out/$n.part-"; done
+          cd ../../out
+          sha256sum * > SHA256SUMS
+          ls -l
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create model-v1 out/* -R "$GITHUB_REPOSITORY" --title sd-turbo-onnx --notes "SD-Turbo ONNX. Powered by Stability AI. See LICENSE and NOTICE assets."
